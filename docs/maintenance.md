@@ -2,6 +2,76 @@
 
 ---
 
+## 2026-12-02
+
+### Checks performed
+- `git fetch origin`; branch `claude/upbeat-cray-c12sgw` created **on top of last week's branch `claude/upbeat-cray-upd44z` (PR #223, still open)**, so the 2026-11-25 entry and its `cookie`/`url` fixes are included. There was no remote copy of this branch. If this PR is merged, #223 can be closed.
+- **Since the last entry (2026-11-25):** no new commits on `staging` (`29b2307`); #223 was not merged. Dependabot opened #225-#230 on 2026-11-30. `main` is still at release 0.4.6 (2026-09-28); **about nine weeks of `staging` changes, including several security fixes, are unreleased.**
+- **Open PRs:** Dependabot #214, #215, #220, #221, #222, #225-#230 (see below); owner docs PR #224 (left alone); #223 (included here). Their bumps were **not duplicated** here. No open issues (no `security-audit` issue).
+- **GitHub Actions:** the latest CI on `staging` (`29b2307`) is green; the Weekly Security Audit on `main` (2026-11-30) passed; CI on #223 and on all Dependabot PRs is green except one old Frontend run on #215 (the flaky test fixed on `staging` 2026-11-18).
+- Baseline **before changes** (on #223's head `cc8a718`), mirroring CI (Node 22.23.5, Python 3.12 venv with `requirements-dev.txt`): `npm ci`, `lint` (0 errors, 1 known warning in `JobDetailPage.tsx`), `test` (29 files, 226 passed), `build`; `ruff`, `black --check`, `isort --check-only` on `tests python`, `pytest -q` (87 passed); `uv lock --check` in sync. Tauri system libraries installed: `cargo clippy --all-targets -D warnings` clean, `cargo test` 357 passed (3 ignored). **Nothing broken.**
+- Security: `npm audit`; `uv export` + `uvx pip-audit`; `cargo audit --file src-tauri/Cargo.lock` (cargo-audit 0.23).
+
+### Security findings
+| Ecosystem | Finding | Resolution |
+|---|---|---|
+| npm | **New: `cross-spawn` 7.0.6, GHSA-ghv9-86vm-4v8m** (critical; command injection on Windows when spawning batch files; dev-only, via `eslint`) | **Fixed**: -> 7.1.2 (lockfile only). |
+| npm | **New: `ws` 8.22.0, GHSA-37g9-w4hg-h9qr** (high; memory exhaustion via unbounded automatic pong responses; dev-only, via `happy-dom`) | **Fixed**: -> 8.23.1 (lockfile only). |
+| npm | `minimatch` 10.2.6 (via `eslint` 10.14.0): GHSA-g3hv-75wg-m249 and **new GHSA-c859-jr93-m5j4** (`minimatch.escape()`), moderate, dev-only, 3 entries | Open. **Cleared by Dependabot #229** (`eslint` 10.16.0 -> `minimatch` 11.0.10). Verified locally: 0 vulnerabilities with #229 + #230 on top of this branch. (#216 from last week was closed in favour of #229.) |
+| npm | Production dependencies (`npm audit --omit=dev`) | 0 vulnerabilities. |
+| Rust | `glib` 0.18.5 unsound (RUSTSEC-2024-0429), `proc-macro-error` unmaintained (RUSTSEC-2024-0370) | **Gone**: Tauri 2.13 moves Linux to gtk-rs 0.19/0.22 (see below). |
+| Rust | `pin-project-lite` 0.2.17 yanked | **Fixed**: -> 0.2.19. |
+| Rust | `chrono` unmaintained (RUSTSEC-2026-0543, direct dependency) | Unchanged; **owner decision** (migration, not a bump). |
+| Rust | `zbus_names`, `zvariant`, `zvariant_derive` unmaintained | Transitive via `keyring`/`zbus`; no fix available. |
+| Python | `pip-audit`: no known vulnerabilities. | - |
+
+`cargo audit`: 0 vulnerabilities; warnings **7 -> 4**. `npm audit`: 5 entries (1 critical, 1 high, 3 moderate) -> 3 moderate (`minimatch`, fixed by #229).
+
+### Dependency updates
+- **Tauri 2.13 (JS and Rust together):** `tauri` 2.12.7 -> 2.13.0, `tauri-build`/`-codegen`/`-macros`/`tauri-plugin` 2.7.x -> 2.8.0, `tauri-runtime`/`-runtime-wry` -> 2.13.0, `tauri-utils` 2.11.0, `wry` 0.57.4 -> 0.58.2, `tao` 0.37.3 -> 0.38.0, `muda` 0.22, `tray-icon` 0.27; `@tauri-apps/api` 2.12.5 -> 2.13.0, `@tauri-apps/cli` 2.12.6 -> 2.13.0. `npx tauri info` shows all of them aligned on 2.13. Within the existing ranges (`tauri = "2.11"`, `^2.12.4`), lockfiles only.
+  - On **Linux** this is the bigger step: `wry` 0.58 moves to `gtk`/`gdk` 0.19, `glib`/`gio`/`cairo`/`pango` 0.22, the `webkit2gtk` crate 3.1 and `soup3` 0.9 (marked breaking in wry, but the app does not use these APIs directly). The system library is unchanged (`webkit2gtk-4.1`), so CI's apt packages still fit. MSRV rises to 1.92 (CI uses stable).
+  - Checked: clippy clean, 357 Rust tests pass, `cargo test`/`tauri info` against the installed WebKitGTK 2.52. **Not checked:** opening the app window (no display here). Start `npm run tauri:dev` once after merging as a smoke test.
+- **Rust** (others, `Cargo.lock` only): `pin-project-lite` 0.2.19, `rustls` 0.23.47. A full `cargo update` (about 240 crates) was not done blind.
+- **npm** (`package-lock.json` only, within existing ranges): `cross-spawn` 7.1.2 and `ws` 8.23.1 (above), `vite` 8.3.8 -> 8.4.1 (`rolldown` 1.3.4; `vitest` 5.1.2 peer `vite ^8` fine), `@vitejs/plugin-react` 6.3.0 -> 6.3.1, `globals` 17.14.0 -> 17.15.0, `@types/node` 26.6.10 -> 26.6.11. `eslint` and `lucide-react` are left to Dependabot #229 / #230.
+- **Python** (`uv.lock`, dev tooling): `platformdirs` 4.14.8 -> 4.14.9. `ruff` is left to Dependabot #221.
+- After: `npm ci`, lint, 226 tests, build; Python lint + 87 tests; `cargo clippy` clean + 357 tests; `npm ls` no invalid peers.
+
+### Dependabot PRs - recommendations
+Tried **together on top of this branch** (scratch worktree, not pushed): Rust `rusqlite` 0.43.0 + `rfd` 0.18.0 + `rand` 0.10.4 + `tauri-plugin-log` 2.10.2 -> `cargo clippy --all-targets -D warnings` clean, `cargo test` 357 passed, `cargo audit` 0 vulnerabilities (4 warnings). npm `eslint` 10.16.0 + `lucide-react` 1.82.0 -> lint (0 errors), 226 tests, build pass; `npm audit` **0 vulnerabilities**.
+
+| PR | Change | CI | Recommendation |
+|---|---|---|---|
+| #214 | `tauri-plugin-log` 2.10.1 -> 2.10.2 | green | Merge. Works with Tauri 2.13. |
+| #215 | `rfd` 0.17.2 -> 0.18.0 (pre-1.0 minor = **breaking by semver**) | one old Frontend failure (flaky test, fixed on `staging`) | `@dependabot rebase`, then merge. Linux builds and tests pass; try the folder picker on macOS/Windows. |
+| #220 | `rand` 0.10.3 -> 0.10.4 | green | Merge. |
+| #221 | `ruff` `>=0.17.6` (dev) | green | Merge. |
+| #222 | `rusqlite` 0.41.1 -> 0.43.0 (pre-1.0 minor = **breaking by semver**) | green | Merge (see the 2026-11-25 notes). Open a database once as a smoke test. |
+| #225 | `url` 2.5.8 -> 2.5.9 | green | **Redundant**: #223 / this PR already contain `url` 2.5.9. Close it after merging this PR (or merge it first; the lockfile line is identical). |
+| #226 | `@types/react` 19.3.3 | green | Redundant with #223 / this PR (already 19.3.3); close after merging this PR. |
+| #227 | `react-router-dom` 7.18.7 | green | Redundant with #223 / this PR (already 7.18.7); close after merging this PR. |
+| #228 | `vitest` 5.1.2 | green | Redundant with #223 / this PR (already 5.1.2); close after merging this PR. |
+| #229 | `eslint` 10.14.0 -> 10.16.0 | green | **Merge** - clears the `minimatch` advisories. |
+| #230 | `lucide-react` 1.75.0 -> 1.82.0 | green | Merge (1.86.0 is out already; Dependabot will follow up). |
+
+All of these touch lockfiles, so after the first merge the others may need `@dependabot rebase`. #226-#228 only raise the `package.json` minimum, which the lockfile already satisfies; merging them instead of closing is also fine.
+
+### Major versions - flagged, NOT applied
+| Package | Current | Latest | Why held back |
+|---|---|---|---|
+| `typescript` | 6.0.3 | 7.0.2 | `typescript-eslint` 8.74.0 (latest) still has peer `typescript <6.1.0`. Unchanged. |
+| `reqwest` (direct) | 0.12.28 | 0.13.x | Pre-1.0 minor = breaking; 0.13 reworks the TLS feature flags (`rustls-tls` + `blocking` here), so it needs a `Cargo.toml` and possibly code change. Low urgency. |
+| `tauri` | 2.13.0 | 3.0.0-alpha | Alpha only; no action. |
+| `rfd` / `rusqlite` | 0.17 / 0.41 | 0.18 / 0.43 | Pre-1.0 minors; handled through Dependabot #215 / #222. |
+| `chrono` replacement | 0.4.45 | - | Unmaintained advisory; a migration, not a version bump. |
+
+### Needs owner attention
+1. Merge this PR (it contains #223; close #223 afterwards), then #229 (finishes the `minimatch` advisories) and the other Dependabot PRs; close #225-#228 as redundant or merge them.
+2. After merging, run `npm run tauri:dev` once: Tauri 2.13 changes the Linux GTK/WebKit bindings, and no window could be opened here.
+3. `staging` has not been merged to `main` since release 0.4.6 (2026-09-28); about nine weeks of changes, including several security fixes, are unreleased.
+4. Decide on `chrono` (unmaintained) and, when convenient, `reqwest` 0.13.
+
+---
+
 ## 2026-11-25
 
 ### Checks performed
