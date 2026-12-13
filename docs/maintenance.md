@@ -2,6 +2,69 @@
 
 ---
 
+## 2026-12-09
+
+### Checks performed
+- `git fetch origin`; branch `claude/upbeat-cray-bobdfl` created from `origin/staging` (`3afb371`). There was no remote copy of the branch.
+- **Since the last entry (2026-12-02):** the owner merged #223, #224 (docs refresh) and #231 (the 2026-12-02 round) into `staging` on 2026-12-03 and the redundant Dependabot PRs #225-#228 were closed; #230 (`lucide-react` 1.82.0) was superseded by #233. Dependabot opened #232 (`sha2`) and #233 (`lucide-react` 1.87.0) on 2026-12-07. `main` is still at release 0.4.6 (2026-09-28); **about ten weeks of `staging` changes, including several security fixes, are unreleased.** (That is also why the copy of this log on `main` still ends at 2026-09-23.)
+- **Open PRs:** Dependabot #214, #215, #220, #221, #222, #229, #232, #233 (see below). Their bumps were **not duplicated** here. No open issues.
+- **GitHub Actions:** the latest CI on `staging` (`3afb371`) and on `main` (`9b6bde3`) is green.
+- Baseline **before changes**, mirroring CI (**Node 22.24.0** - the current Node 22 that CI picks with `check-latest`, up from 22.23.5 last week; Python 3.12 venv with `requirements-dev.txt`): `npm ci`, `lint` (0 errors, 1 known warning in `JobDetailPage.tsx`), `test` (29 files, 226 passed), `build`; `ruff`, `black --check`, `isort --check-only` on `tests python`, `pytest -q` (87 passed); `uv lock --check` in sync. Rust: the `staging` CI run is green; locally `cargo clippy`/`cargo test` were run once, after the lockfile changes (below). **Nothing broken.**
+- Security: `npm audit` (all and `--omit=dev`); `uv export` + `uvx pip-audit`; `cargo audit --file src-tauri/Cargo.lock` (cargo-audit 0.23).
+
+### Security findings
+| Ecosystem | Finding | Resolution |
+|---|---|---|
+| Rust | **New: `serde_json` 1.0.154 - RUSTSEC-2026-0650** (parsing a `Value` from untrusted input can overflow the stack), **RUSTSEC-2026-0649** (deserializing `RawValue` from a map skips JSON validation), **RUSTSEC-2026-0659** (non-UTF-8 error message for `bool` map keys). Direct dependency (range `1.0`), used for settings, IPC and mail-scan data. | **Fixed**: -> 1.0.157 (lockfile only). |
+| Rust | `serde` / `serde_core` / `serde_derive` 1.0.229 **yanked** | **Fixed**: -> 1.0.230. |
+| npm | **New: `minimatch` 11.0.9, GHSA-3924-r96c-gp9w** (moderate; cache-key bypass via `__proto__` patterns; dev-only, nested under `@typescript-eslint/typescript-estree`) | **Fixed**: `typescript-eslint` 8.75.0 -> nested `minimatch` 11.0.12. |
+| npm | `minimatch` 10.2.6 via `eslint` 10.14.0 (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4), moderate, dev-only, 3 entries | Still open; **cleared by Dependabot #229**. Verified on a scratch copy: this branch + `eslint` 10.16.0 + `lucide-react` 1.87.0 -> `npm audit` **0 vulnerabilities**. |
+| npm | Production dependencies (`npm audit --omit=dev`) | 0 vulnerabilities. |
+| Rust | `chrono` unmaintained (RUSTSEC-2026-0543, direct dependency) | Unchanged; **owner decision** (migration, not a bump). |
+| Rust | `zbus_names`, `zvariant`, `zvariant_derive` unmaintained | Transitive via `keyring`/`zbus`; no fix available. |
+| Python | `pip-audit`: no known vulnerabilities. | - |
+
+`cargo audit`: 3 vulnerabilities + 7 warnings -> **0 vulnerabilities**, 4 warnings. `npm audit`: still 3 moderate entries (all `eslint` -> `minimatch` 10.2.6, fixed by #229).
+
+### Dependency updates
+- **Rust** (`Cargo.lock` only, targeted `cargo update -p`, no `Cargo.toml` change): `serde_json` 1.0.157 and `serde`/`serde_core`/`serde_derive` 1.0.230 (above); `hyper` 1.13.0 -> 1.13.1, `rustls` 0.23.47 -> 0.23.48, `regex` 1.12.3 -> 1.13.2 (with `regex-automata` 0.4.19, `regex-syntax` 0.8.12). A full `cargo update` (about 170 crates) was not done blind. `sha2`, `rand`, `rusqlite`, `rfd`, `tauri-plugin-log` are left to Dependabot (note `rand` 0.10.5 is out, newer than #220's 0.10.4).
+- **npm** (`package-lock.json` only, within existing ranges): `typescript-eslint` 8.74.0 -> 8.75.0 (all `@typescript-eslint/*` together; peer `typescript >=4.8.4 <6.1.0` unchanged, so TypeScript 6.0.3 still fits), `vite` 8.4.1 -> 8.4.2 (`rolldown` 1.4.0, `@oxc-project/types` 0.161.0; `vitest` 5.1.2 and `@vitejs/plugin-react` 6.3.1 have peer `vite ^8`, fine). `eslint` and `lucide-react` are left to #229 / #233.
+- **Python** (`uv.lock`, dev tooling): `black` 26.10.1 -> 26.12.0, `platformdirs` 4.14.9 -> 4.14.10. CI installs the newest `black` from `requirements-dev.txt` anyway; 26.12.0 leaves all 26 files unchanged. `ruff` is left to #221.
+- **Compatibility:** Tauri JS and Rust unchanged and aligned on 2.13 (`npx tauri info`: `tauri` 2.13.0, `tauri-build` 2.8.0, `@tauri-apps/api` 2.13.0, `@tauri-apps/cli` 2.13.0). `npm ls` shows no invalid or unmet peers.
+- After: `npm ci`, lint (0 errors), 226 tests, build; Python lint + 87 tests; `cargo clippy --all-targets -D warnings` clean, `cargo test` 357 passed (3 ignored).
+
+### Dependabot PRs - recommendations
+| PR | Change | CI | Recommendation |
+|---|---|---|---|
+| #214 | `tauri-plugin-log` 2.10.1 -> 2.10.2 | green | Merge. |
+| #215 | `rfd` 0.17.2 -> 0.18.0 (pre-1.0 minor = **breaking by semver**) | one old Frontend failure (the flaky test fixed on `staging` 2026-11-18), the other run green | `@dependabot rebase`, then merge. Linux builds and tests pass (tried 2026-11-25 / 12-02); try the folder picker on macOS/Windows. |
+| #220 | `rand` 0.10.3 -> 0.10.4 | green | Merge (0.10.5 exists; Dependabot will follow up). |
+| #221 | `ruff` `>=0.17.6` (dev) | green | Merge. CI already runs ruff 0.17.6 cleanly. |
+| #222 | `rusqlite` 0.41.1 -> 0.43.0 (pre-1.0 minor = **breaking by semver**) | green | Merge (see the 2026-11-25 notes). Open a database once as a smoke test. |
+| #229 | `eslint` 10.14.0 -> 10.16.0 | green | **Merge first** - clears the remaining `minimatch` advisories. |
+| #232 | `sha2` 0.11.1 -> 0.11.3 | green | Merge. Patch release, lockfile only. |
+| #233 | `lucide-react` 1.75.0 -> 1.87.0 | green | Merge (1.89.0 is out already). Release notes list icon design changes (e.g. send/navigation); lint/tests/build pass in CI. |
+
+All of these touch lockfiles, so after the first merge the others may need `@dependabot rebase`. #214, #215, #220, #222 have now waited 2-3 weeks.
+
+### Major versions - flagged, NOT applied
+| Package | Current | Latest | Why held back |
+|---|---|---|---|
+| `typescript` | 6.0.3 | 7.0.2 | `typescript-eslint` 8.75.0 (latest) still has peer `typescript <6.1.0`. Unchanged. |
+| `reqwest` (direct) | 0.12.28 | 0.13.5 | Pre-1.0 minor = breaking; 0.13 reworks the TLS feature flags (`rustls-tls` + `blocking` here), so it needs a `Cargo.toml` and possibly code change. Low urgency. |
+| `tauri` | 2.13.0 | 3.0.0-alpha.6 | Alpha only; no action. |
+| `rfd` / `rusqlite` | 0.17 / 0.41 | 0.18 / 0.43 | Pre-1.0 minors; handled through Dependabot #215 / #222. |
+| `chrono` replacement | 0.4.45 | - | Unmaintained advisory; a migration, not a version bump. |
+| npm itself | 10.9.9 | 12.2.3 | Comes with Node 22; nothing to do. |
+
+### Needs owner attention
+1. Merge this PR (`serde_json` security fix) and #229 (finishes the `minimatch` advisories), then the other Dependabot PRs (all look safe).
+2. `staging` has not been merged to `main` since release 0.4.6 (2026-09-28); about ten weeks of changes, including several security fixes, are unreleased.
+3. After merging the Tauri 2.13 round (#231), run `npm run tauri:dev` once if not done yet (no window could be opened here).
+4. Decide on `chrono` (unmaintained) and, when convenient, `reqwest` 0.13.
+
+---
+
 ## 2026-12-02
 
 ### Checks performed
