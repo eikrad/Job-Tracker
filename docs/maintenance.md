@@ -2,6 +2,72 @@
 
 ---
 
+## 2026-12-16
+
+### Checks performed
+- `git fetch origin staging`; branch `claude/upbeat-cray-ijceon` reset to `origin/staging` (`e79c114`, the merge of #234).
+- **Since the last entry (2026-12-09):** the owner merged #234 (the 2026-12-09 round) into `staging` on 2026-12-13. On 2026-12-14 Dependabot opened #235-#239 and closed its own #221, #229 and #233 as superseded (by #236, #239 and #235); #220 was refreshed to `rand` 0.10.5. `main` is still at release 0.4.6 (2026-09-28); **about eleven weeks of `staging` changes, including several security fixes, are unreleased.**
+- **Open PRs:** Dependabot #214, #215, #220, #222, #232, #235-#239 (see below). Their bumps were **not duplicated** here. No open issues (no `security-audit` issue).
+- **GitHub Actions:** the latest CI on `staging` (`e79c114`) is green; the Weekly Security Audit on `main` (2026-12-15) passed; CI on all open Dependabot PRs is green except one old Frontend run on #215 (the flaky test fixed on `staging` 2026-11-18; its other run is green).
+- Baseline **before changes**, mirroring CI (Node 22.23.5 locally, the post-change run repeated on **Node 22.24.0**, the current Node 22 that CI picks with `check-latest`; Python 3.12 venv with `requirements-dev.txt`, which now resolves `ruff` 0.17.7 and `black` 26.12.0): `npm ci`, `lint` (0 errors, 1 known warning in `JobDetailPage.tsx`), `test` (29 files, 226 passed), `build`; `ruff`, `black --check`, `isort --check-only` on `tests python`, `pytest -q` (87 passed); `uv lock --check` in sync. Tauri system libraries installed (WebKitGTK 2.52.6): `cargo clippy --all-targets -D warnings` clean, `cargo test` 357 passed (3 ignored). **Nothing broken.**
+- Security: `npm audit` (all and `--omit=dev`); `uv export` + `uvx pip-audit`; `cargo audit --file src-tauri/Cargo.lock` (cargo-audit 0.23, 1651 advisories).
+
+### Security findings
+| Ecosystem | Finding | Resolution |
+|---|---|---|
+| npm | **New: `semver` 6.3.1, GHSA-rfgr-cjwv-66j6** (moderate; ReDoS in range parsing; dev-only, via `eslint-plugin-react-hooks` -> `@babel/core`) | **Fixed**: -> 6.3.2 (lockfile only). |
+| npm | `minimatch` 10.2.6 via `eslint` 10.14.0 (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4), moderate, dev-only, 3 entries | Still open; **cleared by Dependabot #239** (`eslint` 10.17.0; #229 was superseded by it). Verified on a scratch copy: this branch + #239 + #235 + #238 -> `npm audit` **0 vulnerabilities**. |
+| npm | Production dependencies (`npm audit --omit=dev`) | 0 vulnerabilities. |
+| Rust | `chrono` unmaintained (RUSTSEC-2026-0543, direct dependency) | Unchanged (0.4.46 is out but the advisory stays); **owner decision** (migration, not a bump). |
+| Rust | `zbus_names`, `zvariant`, `zvariant_derive` unmaintained | Transitive via `keyring`/`zbus`; no fix available. |
+| Python | `pip-audit`: no known vulnerabilities. | - |
+
+`cargo audit`: 0 vulnerabilities, 4 warnings (unchanged). `npm audit`: 4 moderate entries -> 3 (`minimatch`, fixed by #239).
+
+### Dependency updates
+- **Tauri 2.13.1 (JS and Rust together):** `tauri` 2.13.0 -> 2.13.1, `tauri-build`/`-codegen`/`-macros`/`tauri-plugin` 2.8.0 -> 2.8.1, `tauri-runtime` 2.13.1, `tauri-runtime-wry` 2.14.0, `tauri-utils` 2.11.1 (`wry` 0.58.2 / `tao` 0.38.0 unchanged); `@tauri-apps/cli` 2.13.0 -> 2.13.1. `@tauri-apps/api` stays 2.13.0 (latest). `npx tauri info` shows them aligned. The new `tauri-runtime-wry` drops some unused transitive crates (`softbuffer`, `schemars`, `bytemuck`, `ref-cast`).
+- **Rust** (others, `Cargo.lock` only, targeted `cargo update -p`): `chrono` 0.4.46, `rustls` 0.23.49, `tokio` 1.54.2, `hyper-util` 0.1.22. A full `cargo update` (about 200 crates, some with new `windows-sys`/`darling`/`hmac` lines) was not done blind. `sha2`, `rand`, `tauri-plugin-log`, `rusqlite`, `rfd` are left to Dependabot.
+- **npm** (`package-lock.json` only, within existing ranges): `semver` 6.3.2 (above), `typescript-eslint` 8.75.0 -> 8.76.0 (all `@typescript-eslint/*`; peer `typescript <6.1.0` unchanged, nested `minimatch` 11.0.13), `vite` 8.4.2 -> 8.4.4 (`rolldown` 1.5.1, `@oxc-project/types` 0.163.0, `postcss` 8.5.35), `react-router-dom`/`react-router` 7.18.8, `@types/react` 19.3.4. `eslint`, `lucide-react` and `@types/node` are left to #239 / #235 / #238.
+- **Python** (`uv.lock`, dev tooling): `ruff` 0.17.4 -> 0.17.7 (what CI already installs), `platformdirs` 4.14.10 -> 4.15.1. `black` was already 26.12.0 in the lock.
+- After: `npm ci`, lint (0 errors), 226 tests, build (Node 22.23.5 and 22.24.0); `npm ls` no invalid peers; Python lint + 87 tests, `uv lock --check` in sync; `cargo clippy --all-targets -D warnings` clean, `cargo test` 357 passed (3 ignored); `cargo audit` 0 vulnerabilities.
+
+### Dependabot PRs - recommendations
+Tried **together on top of this branch** (scratch worktree, not pushed): npm `eslint` 10.17.0 + `lucide-react` 1.90.0 + `@types/node` 26.6.12 -> lint (0 errors), 226 tests, build pass, `npm audit` **0 vulnerabilities**. Rust `sha2` 0.11.3 + `rand` 0.10.5 + `tauri-plugin-log` 2.10.2 + `rusqlite` 0.43.0 + `rfd` 0.18.0 -> `cargo clippy --all-targets -D warnings` clean, `cargo test` 357 passed, `cargo audit` 0 vulnerabilities.
+
+| PR | Change | CI | Recommendation |
+|---|---|---|---|
+| #239 | `eslint` 10.14.0 -> 10.17.0 | green | **Merge first** - clears the remaining `minimatch` advisories. |
+| #238 | `@types/node` 26.6.12 | green | Merge. |
+| #237 | `black` `>=26.12.0` (dev) | green | Merge, **then run `uv lock`**: Dependabot's `pip` ecosystem edits `pyproject.toml` but not `uv.lock`, so `uv lock --check` fails afterwards and the pre-commit `uv sync` rewrites the lock. |
+| #236 | `ruff` `>=0.17.7` (dev) | green | Merge, then `uv lock` (same reason; this PR already moves the locked `ruff` to 0.17.7). |
+| #235 | `lucide-react` 1.75.0 -> 1.90.0 | green | Merge (1.93.0 is out already). Icon design changes only; lint/tests/build pass. |
+| #232 | `sha2` 0.11.1 -> 0.11.3 | green | Merge. Patch release, lockfile only. |
+| #220 | `rand` 0.10.3 -> 0.10.5 | green | Merge. |
+| #214 | `tauri-plugin-log` 2.10.1 -> 2.10.2 | green | Merge. Works with Tauri 2.13.1. |
+| #222 | `rusqlite` 0.41.1 -> 0.43.0 (pre-1.0 minor = **breaking by semver**) | green | Merge (see the 2026-11-25 notes). Open a database once as a smoke test. 0.44.0 is out; Dependabot will follow up. |
+| #215 | `rfd` 0.17.2 -> 0.18.0 (pre-1.0 minor = **breaking by semver**) | one old Frontend failure (flaky test, fixed on `staging`), the other run green | `@dependabot rebase`, then merge. Linux builds and tests pass; try the folder picker on macOS/Windows. |
+
+All of these touch lockfiles, so after the first merge the others may need `@dependabot rebase`. #214, #215, #220, #222 have now waited 3-4 weeks.
+
+### Major versions - flagged, NOT applied
+| Package | Current | Latest | Why held back |
+|---|---|---|---|
+| `typescript` | 6.0.3 | 7.0.2 | `typescript-eslint` 8.76.0 (latest) still has peer `typescript <6.1.0`. Unchanged. |
+| `reqwest` (direct) | 0.12.28 | 0.13.5 | Pre-1.0 minor = breaking; 0.13 reworks the TLS feature flags (`rustls-tls` + `blocking` here), so it needs a `Cargo.toml` and possibly code change. Low urgency. |
+| `rusqlite` | 0.41 | **0.44.0** (new) | Pre-1.0 minor; #222 (0.43) first. **0.44 breaks the build** (tried on a scratch copy): the `ToSql` trait changed - `ToSqlOutput` is no longer at `rusqlite::types`, and `to_sql` takes a second parameter - so the status macro's `impl ToSql` in `src-tauri/src/mail_scan/status.rs` (6 types) needs a code change. Expect a Dependabot PR that fails CI until then. |
+| `rfd` | 0.17 | 0.18 | Pre-1.0 minor; handled through #215. |
+| `tauri` / `tauri-plugin-log` | 2.13.1 / 2.10.1 | 3.0.0-alpha.7 / 3.0.0-alpha.3 | Alpha only; no action. |
+| `chrono` replacement | 0.4.46 | - | Unmaintained advisory; a migration, not a version bump. |
+| npm itself | 10.9.9 | 12.2.3 | Comes with Node 22; nothing to do. |
+
+### Needs owner attention
+1. Merge this PR (`semver` security fix, Tauri 2.13.1) and #239 (finishes the `minimatch` advisories), then the other Dependabot PRs (all look safe); run `uv lock` after #236/#237.
+2. `staging` has not been merged to `main` since release 0.4.6 (2026-09-28); about eleven weeks of changes, including several security fixes, are unreleased.
+3. After merging, run `npm run tauri:dev` once (Tauri 2.13.1; no window could be opened here).
+4. Decide on `chrono` (unmaintained) and, when convenient, `reqwest` 0.13.
+
+---
+
 ## 2026-12-09
 
 ### Checks performed
