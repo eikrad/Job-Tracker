@@ -2,6 +2,47 @@
 
 ---
 
+## 2026-12-23
+
+**Summary:** the app on `staging` works. One thing was broken: the weekly security audit could never report a vulnerability (fixed). No known vulnerabilities. `rusqlite` 0.44 is in, with the small code change it needs.
+
+### Checks performed
+- Branch `claude/upbeat-cray-w6c6u3` started from `origin/staging`. CI on `staging` is green. All other Dependabot PRs of last week were merged; only #222 (`rusqlite`) is open and fails to compile.
+- Baseline **before changes** (Node 22.24.0, Python 3.12, WebKitGTK 2.52.6): lint, 226 frontend tests, build, Python lint and 87 tests, `cargo clippy -D warnings`, 357 Rust tests, all green.
+- Versions published on the day of the run (Dec 23) were left out.
+
+### Fixed: the weekly audit never reported anything
+All three audit steps in `.github/workflows/weekly-audit.yml` ran `REPORT=$(audit ...) || true` and then `STATUS=$?`. That is the status of `|| true`, always 0, so `has_vulns` was always `false` and no issue was ever opened, even in weeks when this log recorded real findings. The same bug was fixed earlier in bandsearch-app. It takes effect once it reaches `main`.
+
+### Security results
+| Ecosystem | Result |
+|---|---|
+| npm | 0 vulnerabilities |
+| Python | no known vulnerabilities |
+| Rust | 0 vulnerabilities; 4 "unmaintained" warnings, unchanged: `chrono` (direct), `zbus_names`, `zvariant`, `zvariant_derive` (via `keyring`) |
+
+### Updates
+- **`rusqlite` 0.41.1 -> 0.44.0** (**pre-1.0, so a breaking release**; separate commit; **replaces Dependabot #222**). The bundled SQLite is now 3.55.0. 0.44 changed the `ToSql` trait: `to_sql` now writes into a given target instead of returning a value. The only affected place is the status macro in `src-tauri/src/mail_scan/status.rs`; the stored text is the same, which the existing round-trip tests check. Versions 0.42 and 0.43 also fix several use-after-free bugs in features this app does not enable or use.
+- **Rust** (lockfile): `hyper-rustls` 0.27.11, `webpki-roots` 1.0.12, `keyring-core` 1.1.0, `apple-native-keyring-store` 1.0.3, `zbus-secret-service-keyring-store` 1.0.1.
+- **npm** (lockfile): `vite` 8.4.5, `@vitejs/plugin-react` 6.4.0, `typescript-eslint` 8.77.0, `lucide-react` 1.95.0, `globals` 17.15.1.
+- **Python** (dev, `uv.lock`): `platformdirs` 4.16.0, `pygments` 2.21.1.
+
+### Not applied
+| Package | Now -> available | Why |
+|---|---|---|
+| `typescript` | 6.0.3 -> 7.1.2 | **Major**; `typescript-eslint` does not support 7 yet |
+| `reqwest` | 0.12 -> 0.13 | Breaking; TLS feature flags were reworked |
+| `chrono` | - | Unmaintained; replacing it is a migration, owner decision |
+
+### Needs owner attention
+1. After merging, open the app once with an existing database and look at the mail inbox (`rusqlite` 0.44). No window could be opened here.
+2. `staging` has not been released since 0.4.6 (2026-09-28), about twelve weeks, including security fixes.
+
+### Verification
+After the changes: frontend lint, 226 tests and build; Python lint and 87 tests; `cargo clippy -D warnings` and 357 Rust tests, all green. Not verified: macOS/Windows builds, the keyring on a real desktop.
+
+---
+
 ## 2026-12-16
 
 ### Checks performed
