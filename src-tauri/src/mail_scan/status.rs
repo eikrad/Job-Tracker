@@ -5,7 +5,7 @@
 //! `FromStr` accepts back, so a typo is a compile error instead of a row that no query
 //! ever matches.
 
-use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
+use rusqlite::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, ValueRef};
 
 macro_rules! text_enum {
     (
@@ -43,8 +43,8 @@ macro_rules! text_enum {
         }
 
         impl ToSql for $name {
-            fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
-                Ok(ToSqlOutput::from(self.as_str()))
+            fn to_sql(&self, target: Assign) -> rusqlite::Result<()> {
+                self.as_str().to_sql(target)
             }
         }
 
