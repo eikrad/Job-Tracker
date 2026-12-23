@@ -4,7 +4,7 @@ Thanks for helping out. This document describes how to build the project, run ch
 
 ## Prerequisites
 
-- **Node.js** 20+ and npm
+- **Node.js** 22.13+ (22.x) or 24, and npm (CI uses 22; the current Vitest and ESLint no longer support Node 20)
 - **Rust** stable (`rustup`, `cargo`)
 - **[uv](https://docs.astral.sh/uv/)** (Python 3.12+ environment manager) for contract tests and the `verify` / pre-commit hook — `npm run py:*` and `verify:python` run everything through `uv run` / `uv sync`, which installs from `pyproject.toml` / `uv.lock` automatically
 - **OS packages** required by [Tauri v2](https://v2.tauri.app/start/prerequisites/) (WebKit + GTK on Linux)
@@ -15,7 +15,7 @@ On **Arch Linux**, for example:
 sudo pacman -S --needed base-devel curl wget openssl gtk3 libappindicator-gtk3 librsvg webkit2gtk-4.1 patchelf
 ```
 
-On **Windows**: Node.js 20+, Rust via [rustup](https://rustup.rs/) (`x86_64-pc-windows-msvc`), and **Microsoft C++ Build Tools** with the “Desktop development with C++” workload — see [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/#windows). WebView2 is included on recent Windows 10/11.
+On **Windows**: Node.js (same versions), Rust via [rustup](https://rustup.rs/) (`x86_64-pc-windows-msvc`), and **Microsoft C++ Build Tools** with the “Desktop development with C++” workload — see [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/#windows). WebView2 is included on recent Windows 10/11.
 
 ## Setup
 

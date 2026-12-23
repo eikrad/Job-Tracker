@@ -63,7 +63,7 @@ More detail: [docs/architecture.md](docs/architecture.md).
 
 There are no prebuilt installers yet, so you build the app from source.
 
-**Prerequisites:** Node.js 20+, Rust (stable), [uv](https://docs.astral.sh/uv/) (Python
+**Prerequisites:** Node.js 22.13+ (22.x) or 24, Rust (stable), [uv](https://docs.astral.sh/uv/) (Python
 tooling; runs the mail-scan sidecar in development), and the
 [Tauri system packages](https://v2.tauri.app/start/prerequisites/) (WebKit + GTK on
 Linux, C++ Build Tools on Windows). Per-OS install commands are in
