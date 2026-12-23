@@ -4,7 +4,7 @@ Thanks for helping out. This document describes how to build the project, run ch
 
 ## Prerequisites
 
-- **Node.js** 22.13+ (22.x) or 24, and npm (CI uses 22; the current Vitest and ESLint no longer support Node 20)
+- **Node.js** 22.13+ (22.x) or 24, and npm (CI uses 22; Vitest 5 does not support Node 20)
 - **Rust** stable (`rustup`, `cargo`)
 - **[uv](https://docs.astral.sh/uv/)** (Python 3.12+ environment manager) for contract tests and the `verify` / pre-commit hook — `npm run py:*` and `verify:python` run everything through `uv run` / `uv sync`, which installs from `pyproject.toml` / `uv.lock` automatically
 - **OS packages** required by [Tauri v2](https://v2.tauri.app/start/prerequisites/) (WebKit + GTK on Linux)
