@@ -2,6 +2,54 @@
 
 ---
 
+## 2026-12-30
+
+**Summary:** nothing broken on `staging`. Three new denial-of-service advisories are fixed: two in `zbus` (Linux app) and one in `minimatch` (development only).
+
+### Checks performed
+- Branch `claude/upbeat-cray-f78h5u` started from `origin/staging` (`864ec0c`), whose CI is green.
+- Baseline **before changes** (Node 22.24.0, Python 3.12): lint, 226 frontend tests, build, Python lint and 87 tests green. The Rust baseline is the green CI run of the same commit.
+- `npm audit`, `pip-audit`, `cargo audit`, `npm outdated`, dry runs of `cargo update` and `uv lock --upgrade`. Versions published on the day of the run were left out.
+- The Weekly Security Audit on `main` cannot report anything yet: its fix is on `staging` (2026-12-23) and works only after the next release.
+
+### Fixed
+- **Security: `zbus` 5.18.0 -> 5.19.2** (`Cargo.lock` only; Linux, via `keyring`). Fixes RUSTSEC-2026-0724 and RUSTSEC-2026-0740 (both medium, CVSS 5.5): one crafted D-Bus message from another local program can cut the app off from D-Bus or use up its memory. Here that is the connection to the system keyring, which holds the API keys. 5.19.2 is one day old and was taken because the second fix needs it. Brings `zbus_macros`, `zvariant*` and the new small crate `zcheapstr`.
+- **Security: `minimatch` 11.0.19 -> 11.0.31** (via `eslint` and `typescript-eslint`, development only). GHSA-p9q2-3w37-w9wr, moderate: a crafted pattern can block the process for seconds.
+- **`field-offset` 0.3.6 -> 0.3.8** (Linux, via GTK): the author withdrew ("yanked") all older 0.3 versions from 0.3.2 on. 0.3.8 closes a hole that let safe code keep a reference to freed memory.
+
+### Updates (lockfiles only)
+- **Rust**: `tokio` 1.55.1 (with `mio` 1.2.6, `libc` 0.2.192, `windows-link` 0.101.0), `keyring-core` 1.1.1.
+- **npm**: `typescript-eslint` 8.79.0. The `libc` fields that npm drops from the lockfile were restored.
+- **Python** (dev): `rpds-py` 2026.12.2.
+
+### Security results
+| Ecosystem | Result after the updates |
+|---|---|
+| npm | 0 vulnerabilities (1 before) |
+| Python | no known vulnerabilities |
+| Rust | 0 vulnerabilities; 4 "unmaintained" warnings, unchanged: `chrono` (direct), `zbus_names`, `zvariant`, `zvariant_derive` (via `keyring`) |
+
+### Open Dependabot PRs
+Both are green, have no conflicts and are safe to merge; not duplicated here. After the first merge the other may need `@dependabot rebase`.
+- **#249** `vite` 8.4.6
+- **#248** `lucide-react` 1.96.0
+
+### Not applied
+| Package | Now -> available | Why |
+|---|---|---|
+| `typescript` | 6.0.3 -> 7.1.2 | **Major**; `typescript-eslint` 8.79.0 still requires TypeScript below 6.1 |
+| `reqwest` | 0.12 -> 0.13 | Breaking; TLS feature flags were reworked |
+| `chrono` | - | Unmaintained; replacing it is a migration, owner decision |
+
+### Needs owner attention
+1. `staging` has not been released since 0.4.6 (2026-09-28), about thirteen weeks, including security fixes.
+2. After merging, open the app once on Linux and check that a saved API key is still read (`zbus`, `keyring-core`), and look at the mail inbox (`rusqlite` 0.44 from last week).
+
+### Verification
+After the changes: frontend lint, 226 tests and build; Python lint and 87 tests; `cargo clippy -D warnings` and 357 Rust tests, all green. Not verified: macOS/Windows builds, the keyring on a real desktop.
+
+---
+
 ## 2026-12-23
 
 **Summary:** the app on `staging` works. One thing was broken: the weekly security audit could never report a vulnerability (fixed). No known vulnerabilities. `rusqlite` 0.44 is in, with the small code change it needs.
